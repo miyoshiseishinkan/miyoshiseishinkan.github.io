@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="成進館 管理">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="robots" content="noindex">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <title>成進館 管理</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #fff; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif; color: #1c1c1e; }
+    /* 起動画面：白い画面の中央にアイコンが浮かび上がる（生徒・保護者と同じ） */
+    #splash { position: fixed; inset: 0; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    #splash img { width: 112px; height: 112px; border-radius: 26px; box-shadow: 0 12px 34px rgba(0, 0, 0, 0.13); animation: pop 0.75s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+    @keyframes pop { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: scale(1); } }
+    /* 移れなかったときだけ出す */
+    #open { margin-top: 28px; height: 46px; padding: 0 26px; border: 0; border-radius: 23px; background: #1f2f86; color: #fff; font-size: 16px; font-weight: 600; font-family: inherit; opacity: 0; visibility: hidden; transition: opacity 0.3s, transform 0.45s cubic-bezier(0.3, 1.75, 0.5, 1); }
+    #open.show { opacity: 1; visibility: visible; }
+    #open:active { transform: scale(1.05); }
+  </style>
+</head>
+<body>
+  <div id="splash">
+    <img src="icon-512.png" alt="">
+    <button id="open" type="button">管理者アプリを開く</button>
+  </div>
+  <script>
+    // ==================================================
+    // 成進館 入口ページ（admin。2026-12-01）
+    //   管理者アプリは「自分のみ」で Google のログインが要るため、生徒・保護者のようにこのページの中に入れず、
+    //   起動画面を出してから管理者アプリの画面に移る。ホーム画面のアプリは Safari とログインを別に持つので、最初の1回だけ Google にログインする。
+    //   開けるのは管理者の Google アカウントだけ（ほかの人が開いても「権限がありません」になる）。
+    // ==================================================
+    var ADMIN_URL = 'https://script.google.com/macros/s/AKfycbwsuIdoiD1Z8Wan1TALqz4gmmhVjyXe97M0NdmdrYPLSYlpXqoqJjDqu8C_r13ll6cT/exec';
+    function go() { location.replace(ADMIN_URL); }
+    document.getElementById('open').addEventListener('click', go);
+    setTimeout(go, 600);
+    // 何かの理由で移れなかったら、押して開くボタンを出す
+    setTimeout(function () { document.getElementById('open').classList.add('show'); }, 4000);
+    // ホーム画面のアプリに戻ってきたとき（前の画面が残っているとき）も、もう一度移る
+    window.addEventListener('pageshow', function (e) { if (e.persisted) setTimeout(go, 300); });
+  </script>
+</body>
+</html>
