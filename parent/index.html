@@ -225,7 +225,7 @@
       const d = e.data;
       if (d.type === 'hello') {
         Promise.all([takeDirty(), cacheForHello()]).then(([fresh, cache]) => {
-          toInner({ type: 'store', data: store, cache: cache, open: pendingOpen, insets: insets(), push: pushState(), fresh: fresh });
+          toInner({ type: 'store', data: store, cache: cache, open: pendingOpen, insets: insets(), push: pushState(), fresh: fresh, reload: true });
           pendingOpen = '';
         });
         if (pushState() === 'granted') refreshToken();
@@ -248,9 +248,25 @@
         setBadge(d.count);
       } else if (d.type === 'push-open') {
         openPushSheet(true);
+      } else if (d.type === 'reload') {
+        reloadApp();
       }
     });
     window.addEventListener('resize', () => toInner({ type: 'insets', insets: insets() }));
+
+    // ---- アプリ本体の新しい版を読み込み直す（2026-11-30） ----
+    //   アプリ本体が「新しい版が出ている」と気づいたときに頼んでくる。ログイン情報はこのページにあるので、そのまま続けられる
+    let lastReload = 0;
+    function reloadApp() {
+      if (Date.now() - lastReload < 60000) return;
+      lastReload = Date.now();
+      splashDone = false;
+      $('splash').classList.remove('hide');
+      inner = null;
+      innerOrigin = '';
+      $('app').src = CONF.gas + '?v=' + Date.now();
+      setTimeout(hideSplash, 15000);
+    }
 
     // ---- 通知が届いたあとは、開いた瞬間に最新を読み込ませる ----
     // 裏方（sw.js）が通知を受けたときに「新しい内容あり」の印を付けておく
