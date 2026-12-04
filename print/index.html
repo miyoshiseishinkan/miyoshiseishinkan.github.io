@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="成進館 印刷">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <title>成進館 印刷</title>
+  <style>
+    :root { --accent: #1f8f4e; }
+    html, body { margin: 0; height: 100%; background: #fff; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif; color: #1c1c1e; -webkit-user-select: none; user-select: none; }
+    button { font-family: inherit; }
+    #app { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: #fff; }
+
+    /* 起動画面：白い画面の中央にアイコンが浮かび上がる（ほかの入口ページと同じ） */
+    #splash { position: fixed; inset: 0; z-index: 40; background: #fff; display: flex; align-items: center; justify-content: center; transition: opacity 0.45s ease, visibility 0.45s; }
+    #splash img { width: 112px; height: 112px; border-radius: 26px; box-shadow: 0 12px 34px rgba(0, 0, 0, 0.13); animation: pop 0.75s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+    #splash.hide { opacity: 0; visibility: hidden; }
+    @keyframes pop { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: scale(1); } }
+
+    /* QR を読む画面（だれも使っていないときは、いつもこれが出ている） */
+    #scan { position: fixed; inset: 0; z-index: 20; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: calc(env(safe-area-inset-top, 0px) + 20px) 24px calc(env(safe-area-inset-bottom, 0px) + 20px); box-sizing: border-box; transition: opacity 0.35s, visibility 0.35s; }
+    #scan.hide { opacity: 0; visibility: hidden; }
+    #scan h1 { font-size: 28px; margin: 0 0 8px; text-align: center; }
+    #scan p { font-size: 16px; color: #5f6368; margin: 0 0 22px; text-align: center; line-height: 1.6; }
+    #cam { position: relative; width: min(64vmin, 460px); aspect-ratio: 1; border-radius: 34px; overflow: hidden; background: #111; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.18); }
+    #cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    #cam video.mirror { transform: scaleX(-1); }
+    #cam .frame { position: absolute; inset: 14%; border-radius: 22px; box-shadow: 0 0 0 2000px rgba(0, 0, 0, 0.28); border: 3px solid rgba(255, 255, 255, 0.9); }
+    #cam .frame.ok { border-color: #5fe08f; }
+    #cam .camMsg { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; color: #fff; font-size: 16px; line-height: 1.6; padding: 24px; }
+    #status { min-height: 30px; margin-top: 20px; font-size: 18px; font-weight: 600; text-align: center; }
+    #status.ng { color: #d93025; }
+    #status.ok { color: var(--accent); }
+    .btns { display: flex; gap: 12px; margin-top: 14px; }
+    .btn { border: 0; border-radius: 22px; height: 44px; padding: 0 20px; font-size: 16px; font-weight: 600; background: #fff; color: #1c1c1e; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 2px 10px rgba(0, 0, 0, 0.12); cursor: pointer; transition: transform 0.2s; }
+    .btn:active { transform: scale(1.05); }
+
+    /* 印刷の準備ができたときのシート */
+    #pBack { position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, 0.3); opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0.3s; }
+    #pSheet { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); z-index: 31; width: min(92vw, 520px); margin: 0 auto; background: rgba(255, 255, 255, 0.97); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border-radius: 30px; padding: 28px 24px 20px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.22); text-align: center; transform: translateY(130%); transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); box-sizing: border-box; }
+    body.p-open #pBack { opacity: 1; visibility: visible; }
+    body.p-open #pSheet { transform: translateY(0); }
+    #pSheet h2 { font-size: 22px; margin: 0 0 8px; }
+    #pSheet p { font-size: 15px; line-height: 1.6; color: #555; margin: 0 0 18px; }
+    #pSheet .go { display: block; width: 100%; height: 58px; border: 0; border-radius: 29px; font-size: 19px; font-weight: 700; color: #fff; margin-bottom: 8px; background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 82%, #fff), var(--accent)); box-shadow: 0 1.5px 0 rgba(255, 255, 255, 0.45) inset, 0 8px 22px color-mix(in srgb, var(--accent) 40%, transparent); }
+    #pSheet .no { display: block; width: 100%; height: 48px; border: 0; background: transparent; color: #007aff; font-size: 17px; }
+  </style>
+</head>
+<body>
+  <iframe id="app" title="成進館 印刷" allow="clipboard-write"></iframe>
+
+  <div id="scan">
+    <h1>QR コードをかざしてください</h1>
+    <p>生徒アプリのホームの名前カードにある QR をタップして大きくし、<br>このカメラに向けてください。</p>
+    <div id="cam">
+      <video id="video" playsinline muted autoplay class="mirror"></video>
+      <div class="frame" id="frame"></div>
+      <div class="camMsg" id="camMsg"></div>
+    </div>
+    <div id="status"></div>
+    <div class="btns"><button class="btn" id="flip">カメラを切り替え</button></div>
+  </div>
+
+  <div id="pBack"></div>
+  <div id="pSheet">
+    <h2>印刷の準備ができました</h2>
+    <p id="pText"></p>
+    <button class="go" id="pGo">プリントする</button>
+    <button class="no" id="pNo">やめる</button>
+  </div>
+
+  <div id="splash"><img src="icon-512.png" alt=""></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+  <script>
+    // ==================================================
+    // 成進館 入口ページ（print。2026-12-04）
+    //   塾に置いた iPad で使う印刷アプリ。アプリ本体（Google Apps Script「印刷アプリ」）をこのページの中に表示する。
+    //   ・だれも使っていないときは、カメラで生徒アプリの QR を読む画面を出す（QR の中身はアプリ本体に渡し、本体が確かめる）
+    //   ・アプリ本体が作った PDF を受け取り、共有の画面（「プリント」→ AirPrint）を出す
+    //   ・個人の情報はこのページに保存しない
+    // ==================================================
+    const CONF = {
+      gas: 'https://script.google.com/macros/s/AKfycbwd55wmx0UBvO-fkwcInT4KjJoA4UVAqF5F5J1qIJ3GWFIeXxlT2dvsgIv1Kbcg_rIb/exec'
+    };
+    // アプリ本体（Googleのサーバー）から届く合図だけを受け付ける
+    const ALLOWED = /^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/;
+    const $ = (id) => document.getElementById(id);
+
+    let inner = null, innerOrigin = '';
+    function toInner(msg) {
+      if (!inner) return;
+      msg.ns = 'print';
+      try { inner.postMessage(msg, innerOrigin); } catch (e) {}
+    }
+
+    // ---- 起動画面 ----
+    let splashDone = false;
+    function hideSplash() {
+      if (splashDone) return;
+      splashDone = true;
+      $('splash').classList.add('hide');
+    }
+    setTimeout(hideSplash, 15000);
+    $('app').src = CONF.gas;
+
+    // ---- QR を読む ----
+    //   ふだんは前のカメラ（画面と同じ側）を使う。「カメラを切り替え」で後ろのカメラにもできる（端末に覚える）
+    const SC = { stream: null, facing: localStorage.getItem('print_facing') || 'user', state: 'scan', last: '', lastAt: 0, timer: 0, canvas: document.createElement('canvas') };
+    function status(t, cls) {
+      const el = $('status');
+      el.textContent = t || '';
+      el.className = cls || '';
+    }
+    function camMsg(t) {
+      const el = $('camMsg');
+      el.innerHTML = t || '';
+      el.style.display = t ? 'flex' : 'none';
+    }
+    function startCamera() {
+      stopCamera();
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        camMsg('この端末ではカメラを使えません');
+        return;
+      }
+      camMsg('');
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: SC.facing, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }).then((stream) => {
+        SC.stream = stream;
+        const v = $('video');
+        v.srcObject = stream;
+        v.classList.toggle('mirror', SC.facing === 'user');
+        v.play().catch(() => {});
+      }).catch(() => {
+        camMsg('カメラを使えません。<br>「設定」→「Safari」→「カメラ」を「許可」にして、<br>アプリを開き直してください。');
+      });
+    }
+    function stopCamera() {
+      if (SC.stream) SC.stream.getTracks().forEach((t) => t.stop());
+      SC.stream = null;
+    }
+    function camAlive() {
+      return SC.stream && SC.stream.getTracks().some((t) => t.readyState === 'live');
+    }
+    $('flip').addEventListener('click', () => {
+      SC.facing = SC.facing === 'user' ? 'environment' : 'user';
+      try { localStorage.setItem('print_facing', SC.facing); } catch (e) {}
+      startCamera();
+    });
+    function scanTick() {
+      const v = $('video');
+      if (SC.state !== 'scan' || !splashDone || !inner || !window.jsQR || !v.videoWidth) return;
+      const scale = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight));
+      const w = Math.round(v.videoWidth * scale), h = Math.round(v.videoHeight * scale);
+      const cv = SC.canvas;
+      cv.width = w; cv.height = h;
+      const ctx = cv.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(v, 0, 0, w, h);
+      const code = window.jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' });
+      if (!code || !code.data) return;
+      const text = String(code.data).trim();
+      // 同じ QR は、断られたあと3秒は読み直さない
+      if (text === SC.last && Date.now() - SC.lastAt < 3000) return;
+      SC.last = text; SC.lastAt = Date.now();
+      if (!/^SK1\./.test(text)) { status('この QR コードは使えません。生徒アプリの QR をかざしてください', 'ng'); return; }
+      SC.state = 'checking';
+      $('frame').classList.add('ok');
+      status('確かめています…', 'ok');
+      toInner({ type: 'qr', text: text });
+      clearTimeout(SC.timer);
+      SC.timer = setTimeout(() => { if (SC.state === 'checking') backToScan('時間がかかっています。もう一度かざしてください', 'ng'); }, 20000);
+    }
+    setInterval(scanTick, 200);
+    function backToScan(msg, cls) {
+      clearTimeout(SC.timer);
+      SC.state = 'scan';
+      $('frame').classList.remove('ok');
+      status(msg || '', cls);
+      $('scan').classList.remove('hide');
+      closeSheet();
+      if (!camAlive()) startCamera();
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && SC.state === 'scan' && !camAlive()) startCamera();
+    });
+    startCamera();
+
+    // ---- アプリ本体とのやりとり ----
+    window.addEventListener('message', (e) => {
+      if (!ALLOWED.test(e.origin) || !e.data || e.data.ns !== 'print') return;
+      inner = e.source;
+      innerOrigin = e.origin;
+      const d = e.data;
+      if (d.type === 'hello') {
+        toInner({ type: 'init' });
+      } else if (d.type === 'ready') {
+        hideSplash();
+      } else if (d.type === 'login-ok') {
+        clearTimeout(SC.timer);
+        SC.state = 'in';
+        status('');
+        $('frame').classList.remove('ok');
+        $('scan').classList.add('hide');
+      } else if (d.type === 'login-ng') {
+        backToScan(String(d.reason || 'この QR コードは使えません'), 'ng');
+      } else if (d.type === 'logged-out') {
+        backToScan('');
+      } else if (d.type === 'pdf') {
+        if (d.buf instanceof ArrayBuffer && d.buf.byteLength < 60 * 1024 * 1024) openSheet(d.buf, String(d.name || 'print.pdf'), String(d.title || ''));
+      } else if (d.type === 'reload') {
+        reloadApp();
+      }
+    });
+    // このページでさわったことを本体に知らせる（さわらない時間で「おわる」ため）
+    document.addEventListener('pointerdown', () => toInner({ type: 'activity' }), { passive: true });
+
+    // ---- アプリ本体の新しい版を読み込み直す（だれも使っていないときに本体が頼んでくる） ----
+    let lastReload = 0;
+    function reloadApp() {
+      if (Date.now() - lastReload < 60000) return;
+      lastReload = Date.now();
+      inner = null;
+      innerOrigin = '';
+      $('app').src = CONF.gas + '?v=' + Date.now();
+    }
+
+    // ---- 印刷（共有の画面 →「プリント」） ----
+    let pFile = null, pBlob = null, pName = '';
+    function openSheet(buf, name, title) {
+      pBlob = new Blob([buf], { type: 'application/pdf' });
+      pName = name;
+      try { pFile = new File([pBlob], name, { type: 'application/pdf' }); } catch (e) { pFile = null; }
+      $('pText').innerHTML = '';
+      $('pText').textContent = title;
+      $('pText').insertAdjacentHTML('beforeend', '<br>「プリントする」→ 出てきた画面で「プリント」を押し、<br>用紙と両面を確かめて印刷してください。');
+      document.body.classList.add('p-open');
+    }
+    function closeSheet() {
+      document.body.classList.remove('p-open');
+    }
+    function doneSheet() {
+      closeSheet();
+      toInner({ type: 'printed' });
+    }
+    $('pNo').addEventListener('click', doneSheet);
+    $('pBack').addEventListener('click', doneSheet);
+    $('pGo').addEventListener('click', () => {
+      if (!pBlob) return;
+      const openPdf = () => {
+        const url = URL.createObjectURL(pBlob);
+        window.open(url, '_blank');
+        setTimeout(() => URL.revokeObjectURL(url), 120000);
+      };
+      let can = false;
+      try { can = !!(pFile && navigator.canShare && navigator.canShare({ files: [pFile] })); } catch (e) { can = false; }
+      if (can) {
+        navigator.share({ files: [pFile], title: pName }).then(doneSheet).catch((err) => {
+          if (err && err.name === 'AbortError') { toInner({ type: 'printed' }); return; }
+          openPdf();
+          doneSheet();
+        });
+      } else {
+        openPdf();
+        doneSheet();
+      }
+    });
+  </script>
+</body>
+</html>
