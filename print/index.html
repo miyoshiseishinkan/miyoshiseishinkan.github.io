@@ -3,8 +3,6 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="成進館 印刷">
   <meta name="theme-color" content="#ffffff">
@@ -87,8 +85,7 @@
     <h2 id="pTitle">印刷の準備をしています</h2>
     <p id="pText"></p>
     <div class="wait" id="pWait"><div class="spin"></div><span id="pWaitText">ページを用意しています…</span></div>
-    <button class="go" id="pGo" disabled>印刷する</button>
-    <button class="no" id="pNo">閉じる</button>
+    <button class="no" id="pNo" style="display:none">閉じる</button>
   </div>
   <div id="printArea"></div>
   <style id="pageStyle"></style>
@@ -249,7 +246,7 @@
 
     // ---- 印刷（2026-12-05）：PDF をページごとの画像にして、このページの印刷（window.print）で AirPrint の画面をすぐ開く ----
     //   PDF の読み取りは pdf.js 3.11.174（cdnjs）。紙の大きさは PDF の1ページ目に合わせる（@page）。用紙と両面は印刷の画面で選ぶ。
-    //   印刷の画面が自動で出なかったときは「印刷する」を押す。
+    //   ホーム画面のアイコンは Safari で開く（manifest の display: browser）。全画面の形（standalone）では iPad が印刷の画面を開かないため（2026-12-05）。
     const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
     const PDFJS_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     let pReady = false, pJob = 0;
@@ -306,6 +303,8 @@
       area.innerHTML = '';
       pReady = false;
     }
+    // 準備のあいだだけ小さなシート（ボタンなし）。できたらシートを閉じて、すぐ印刷の画面を開く。
+    // 画像は次の印刷まで残す（印刷の画面が読むため）。
     function openSheet(buf, name, title) {
       const job = ++pJob;
       clearPrint();
@@ -313,22 +312,20 @@
       $('pText').textContent = title;
       $('pWait').style.display = '';
       $('pWaitText').textContent = 'ページを用意しています…';
-      $('pGo').disabled = true;
+      $('pNo').style.display = 'none';
       document.body.classList.add('p-open');
       preparePrint(buf, job).then(() => {
         if (job !== pJob) return;
         pReady = true;
-        $('pTitle').textContent = '印刷の画面を開きました';
-        $('pWait').style.display = 'none';
-        $('pText').textContent = title;
-        $('pText').insertAdjacentHTML('beforeend', '<br>用紙と両面を選んで印刷してください。<br>印刷の画面が出ないときは「印刷する」を押してください。');
-        $('pGo').disabled = false;
-        doPrint();
+        document.body.classList.remove('p-open');
+        // シートが消えてから開く
+        setTimeout(doPrint, 350);
       }).catch((err) => {
         if (job !== pJob || (err && err.message === 'cancel')) return;
         $('pTitle').textContent = '印刷の準備ができませんでした';
         $('pWait').style.display = 'none';
         $('pText').textContent = '通信を確かめて、もう一度選び直してください。';
+        $('pNo').style.display = '';
       });
     }
     function doPrint() {
@@ -339,7 +336,6 @@
     function closeSheet() {
       pJob++;
       document.body.classList.remove('p-open');
-      clearPrint();
     }
     function doneSheet() {
       closeSheet();
@@ -347,8 +343,6 @@
     }
     window.addEventListener('afterprint', () => toInner({ type: 'printed' }));
     $('pNo').addEventListener('click', doneSheet);
-    $('pBack').addEventListener('click', doneSheet);
-    $('pGo').addEventListener('click', doPrint);
   </script>
 </body>
 </html>
