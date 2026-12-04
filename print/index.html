@@ -85,7 +85,8 @@
     <h2 id="pTitle">印刷の準備をしています</h2>
     <p id="pText"></p>
     <div class="wait" id="pWait"><div class="spin"></div><span id="pWaitText">ページを用意しています…</span></div>
-    <button class="no" id="pNo" style="display:none">閉じる</button>
+    <button class="go" id="pGo" style="display:none">印刷する</button>
+    <button class="no" id="pNo" style="display:none">やめる</button>
   </div>
   <div id="printArea"></div>
   <style id="pageStyle"></style>
@@ -303,7 +304,8 @@
       area.innerHTML = '';
       pReady = false;
     }
-    // 準備のあいだだけ小さなシート（ボタンなし）。できたらシートを閉じて、すぐ印刷の画面を開く。
+    // 準備のあいだは「準備をしています」。できたら「印刷する」の大きなボタンを1つ出す。
+    // iPad（Safari）は、画面を押したときでないと印刷の画面を開かない（自動で開くのは止められる。2026-12-05 に確かめた）ので、この1回のタップは要る。
     // 画像は次の印刷まで残す（印刷の画面が読むため）。
     function openSheet(buf, name, title) {
       const job = ++pJob;
@@ -313,13 +315,15 @@
       $('pWait').style.display = '';
       $('pWaitText').textContent = 'ページを用意しています…';
       $('pNo').style.display = 'none';
+      $('pGo').style.display = 'none';
       document.body.classList.add('p-open');
       preparePrint(buf, job).then(() => {
         if (job !== pJob) return;
         pReady = true;
-        document.body.classList.remove('p-open');
-        // シートが消えてから開く
-        setTimeout(doPrint, 350);
+        $('pTitle').textContent = '印刷の準備ができました';
+        $('pWait').style.display = 'none';
+        $('pGo').style.display = '';
+        $('pNo').style.display = '';
       }).catch((err) => {
         if (job !== pJob || (err && err.message === 'cancel')) return;
         $('pTitle').textContent = '印刷の準備ができませんでした';
@@ -328,8 +332,10 @@
         $('pNo').style.display = '';
       });
     }
+    // 押したその場で開く（間に待ち時間をはさむと、押したことにならない）
     function doPrint() {
       if (!pReady) return;
+      document.body.classList.remove('p-open');
       toInner({ type: 'activity' });
       try { window.print(); } catch (e) {}
     }
@@ -343,6 +349,7 @@
     }
     window.addEventListener('afterprint', () => toInner({ type: 'printed' }));
     $('pNo').addEventListener('click', doneSheet);
+    $('pGo').addEventListener('click', doPrint);
   </script>
 </body>
 </html>
