@@ -40,6 +40,7 @@
     .btns { display: flex; gap: 12px; margin-top: 14px; }
     .btn { border: 0; border-radius: 22px; height: 44px; padding: 0 20px; font-size: 16px; font-weight: 600; background: #fff; color: #1c1c1e; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 2px 10px rgba(0, 0, 0, 0.12); cursor: pointer; transition: transform 0.2s; }
     .btn:active { transform: scale(1.05); }
+    .btn.main { background: var(--accent); color: #fff; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.4) inset, 0 4px 14px rgba(31, 143, 78, 0.3); }
 
     /* 印刷の準備ができたときのシート */
     #pBack { position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, 0.3); opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0.3s; }
@@ -79,7 +80,7 @@
       <div class="camMsg" id="camMsg"></div>
     </div>
     <div id="status"></div>
-    <div class="btns"><button class="btn" id="flip">カメラを切り替え</button></div>
+    <div class="btns"><button class="btn main" id="idLogin">生徒IDでログイン</button><button class="btn" id="flip">カメラを切り替え</button></div>
   </div>
 
   <div id="pBack"></div>
@@ -194,6 +195,16 @@
       SC.timer = setTimeout(() => { if (SC.state === 'checking') backToScan('時間がかかっています。もう一度かざしてください', 'ng'); }, 20000);
     }
     setInterval(scanTick, 200);
+    // 生徒IDとパスワードで入る（2026-12-12）：カメラを止めて、本体の「生徒IDでログイン」の画面を出す。本体の「＜ QR コード」で logged-out が来て、カメラに戻る
+    $('idLogin').addEventListener('click', () => {
+      if (!inner || SC.state !== 'scan') return;
+      clearTimeout(SC.timer);
+      SC.state = 'id';
+      status('');
+      stopCamera();
+      $('scan').classList.add('hide');
+      toInner({ type: 'idlogin' });
+    });
     function backToScan(msg, cls) {
       clearTimeout(SC.timer);
       SC.state = 'scan';
