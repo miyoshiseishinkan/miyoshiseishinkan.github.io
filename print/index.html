@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="成進館 印刷">
   <meta name="theme-color" content="#ffffff">
@@ -42,30 +44,6 @@
     .btn:active { transform: scale(1.05); }
     .btn.main { background: var(--accent); color: #fff; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.4) inset, 0 4px 14px rgba(31, 143, 78, 0.3); }
 
-    /* 印刷の準備ができたときのシート */
-    #pBack { position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, 0.3); opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0.3s; }
-    #pSheet { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); z-index: 31; width: min(92vw, 520px); margin: 0 auto; background: rgba(255, 255, 255, 0.97); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border-radius: 30px; padding: 28px 24px 20px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.22); text-align: center; transform: translateY(130%); transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); box-sizing: border-box; }
-    body.p-open #pBack { opacity: 1; visibility: visible; }
-    body.p-open #pSheet { transform: translateY(0); }
-    #pSheet h2 { font-size: 22px; margin: 0 0 8px; }
-    #pSheet p { font-size: 15px; line-height: 1.6; color: #555; margin: 0 0 18px; }
-    #pSheet .go { display: block; width: 100%; height: 58px; border: 0; border-radius: 29px; font-size: 19px; font-weight: 700; color: #fff; margin-bottom: 8px; background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 82%, #fff), var(--accent)); box-shadow: 0 1.5px 0 rgba(255, 255, 255, 0.45) inset, 0 8px 22px color-mix(in srgb, var(--accent) 40%, transparent); }
-    #pSheet .wait { display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 16px; color: #555; margin: 4px 0 12px; }
-    #pSheet .spin { width: 24px; height: 24px; border-radius: 50%; border: 3px solid #e8f5ec; border-top-color: var(--accent); animation: spin 0.9s linear infinite; }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    #pSheet .go[disabled] { opacity: 0.45; }
-    /* 印刷するページ（画面には出さない。印刷のときだけ、これだけを出す） */
-    #printArea { display: none; }
-    @media print {
-      html, body { height: auto; overflow: visible; background: #fff; }
-      body > *:not(#printArea) { display: none !important; }
-      #printArea { display: block; }
-      /* どの用紙でも、1ページに収まるように縮める（印刷の画面で A4 などに変えても端が切れない。2026-12-05） */
-      #printArea .pg { width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; overflow: hidden; break-after: page; page-break-after: always; }
-      #printArea .pg:last-child { break-after: auto; page-break-after: auto; }
-      #printArea img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
-    }
-    #pSheet .no { display: block; width: 100%; height: 48px; border: 0; background: transparent; color: #007aff; font-size: 17px; }
   </style>
 </head>
 <body>
@@ -83,17 +61,6 @@
     <div class="btns"><button class="btn main" id="idLogin">生徒IDでログイン</button><button class="btn" id="flip">カメラを切り替え</button></div>
   </div>
 
-  <div id="pBack"></div>
-  <div id="pSheet">
-    <h2 id="pTitle">印刷の準備をしています</h2>
-    <p id="pText"></p>
-    <div class="wait" id="pWait"><div class="spin"></div><span id="pWaitText">ページを用意しています…</span></div>
-    <button class="go" id="pGo" style="display:none">印刷する</button>
-    <button class="no" id="pNo" style="display:none">やめる</button>
-  </div>
-  <div id="printArea"></div>
-  <style id="pageStyle"></style>
-
   <div id="splash"><img src="icon-512.png" alt=""></div>
 
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
@@ -102,7 +69,7 @@
     // 成進館 入口ページ（print。2026-12-04）
     //   塾に置いた iPad で使う印刷アプリ。アプリ本体（Google Apps Script「印刷アプリ」）をこのページの中に表示する。
     //   ・だれも使っていないときは、カメラで生徒アプリの QR を読む画面を出す（QR の中身はアプリ本体に渡し、本体が確かめる）
-    //   ・アプリ本体が作った PDF を受け取り、ページを画像にして、すぐ印刷の画面（AirPrint）を開く（2026-12-05。前は共有の画面を出していた）
+    //   ・「生徒IDでログイン」で、本体の ID の画面を出す（2026-12-12）。印刷は塾の Mac mini（印刷係）がするので、このページは印刷の画面を出さない（2026-12-15）
     //   ・個人の情報はこのページに保存しない
     // ==================================================
     const CONF = {
@@ -211,7 +178,6 @@
       $('frame').classList.remove('ok');
       status(msg || '', cls);
       $('scan').classList.remove('hide');
-      closeSheet();
       if (!camAlive()) startCamera();
     }
     document.addEventListener('visibilitychange', () => {
@@ -239,8 +205,6 @@
         backToScan(String(d.reason || 'この QR コードは使えません'), 'ng');
       } else if (d.type === 'logged-out') {
         backToScan('');
-      } else if (d.type === 'pdf') {
-        if (d.buf instanceof ArrayBuffer && d.buf.byteLength < 60 * 1024 * 1024) openSheet(d.buf, String(d.name || 'print.pdf'), String(d.title || ''));
       } else if (d.type === 'reload') {
         reloadApp();
       }
@@ -258,112 +222,6 @@
       $('app').src = CONF.gas + '?v=' + Date.now();
     }
 
-    // ---- 印刷（2026-12-05）：PDF をページごとの画像にして、このページの印刷（window.print）で AirPrint の画面をすぐ開く ----
-    //   PDF の読み取りは pdf.js 3.11.174（cdnjs）。紙の大きさは PDF の1ページ目に合わせる（@page）。用紙と両面は印刷の画面で選ぶ。
-    //   ホーム画面のアイコンは Safari で開く（manifest の display: browser）。全画面の形（standalone）では iPad が印刷の画面を開かないため（2026-12-05）。
-    const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
-    const PDFJS_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-    let pReady = false, pJob = 0;
-    function loadPdfJs() {
-      if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
-      return new Promise((resolve, reject) => {
-        const sc = document.createElement('script');
-        sc.src = PDFJS;
-        sc.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER; resolve(window.pdfjsLib); };
-        sc.onerror = () => reject(new Error('load'));
-        document.head.appendChild(sc);
-      });
-    }
-    // PDF の各ページを画像（JPEG）にして #printArea に並べる
-    function preparePrint(buf, job) {
-      return loadPdfJs().then((lib) => lib.getDocument({ data: new Uint8Array(buf) }).promise).then((pdf) => {
-        const area = $('printArea');
-        area.innerHTML = '';
-        let wmm = 0, hmm = 0;
-        const one = (n) => {
-          if (job !== pJob) return Promise.reject(new Error('cancel'));
-          if (n > pdf.numPages) return Promise.resolve();
-          $('pWaitText').textContent = 'ページを用意しています…（' + n + ' / ' + pdf.numPages + '）';
-          return pdf.getPage(n).then((page) => {
-            const v1 = page.getViewport({ scale: 1 });
-            if (n === 1) { wmm = v1.width / 72 * 25.4; hmm = v1.height / 72 * 25.4; }
-            // だいたい 180dpi（大きな紙は少し下げる）
-            const dpi = wmm > 300 ? 150 : 180;
-            const vp = page.getViewport({ scale: dpi / 72 });
-            const cv = document.createElement('canvas');
-            cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
-            const ctx = cv.getContext('2d');
-            ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
-            return page.render({ canvasContext: ctx, viewport: vp }).promise.then(() => new Promise((res) => cv.toBlob(res, 'image/jpeg', 0.9))).then((blob) => {
-              const img = new Image();
-              img.src = URL.createObjectURL(blob);
-              const pw = v1.width / 72 * 25.4, ph = v1.height / 72 * 25.4;
-              const pg = document.createElement('div');
-              pg.className = 'pg';
-              pg.appendChild(img);
-              area.appendChild(pg);
-              cv.width = cv.height = 0;
-              return (img.decode ? img.decode().catch(() => {}) : Promise.resolve()).then(() => one(n + 1));
-            });
-          });
-        };
-        return one(1).then(() => {
-          $('pageStyle').textContent = '@page { size: ' + wmm.toFixed(1) + 'mm ' + hmm.toFixed(1) + 'mm; margin: 0; }';
-        });
-      });
-    }
-    function clearPrint() {
-      const area = $('printArea');
-      area.querySelectorAll('img').forEach((im) => { try { URL.revokeObjectURL(im.src); } catch (e) {} });
-      area.innerHTML = '';
-      pReady = false;
-    }
-    // 準備のあいだは「準備をしています」。できたら「印刷する」の大きなボタンを1つ出す。
-    // iPad（Safari）は、画面を押したときでないと印刷の画面を開かない（自動で開くのは止められる。2026-12-05 に確かめた）ので、この1回のタップは要る。
-    // 画像は次の印刷まで残す（印刷の画面が読むため）。
-    function openSheet(buf, name, title) {
-      const job = ++pJob;
-      clearPrint();
-      $('pTitle').textContent = '印刷の準備をしています';
-      $('pText').textContent = title;
-      $('pWait').style.display = '';
-      $('pWaitText').textContent = 'ページを用意しています…';
-      $('pNo').style.display = 'none';
-      $('pGo').style.display = 'none';
-      document.body.classList.add('p-open');
-      preparePrint(buf, job).then(() => {
-        if (job !== pJob) return;
-        pReady = true;
-        $('pTitle').textContent = '印刷の準備ができました';
-        $('pWait').style.display = 'none';
-        $('pGo').style.display = '';
-        $('pNo').style.display = '';
-      }).catch((err) => {
-        if (job !== pJob || (err && err.message === 'cancel')) return;
-        $('pTitle').textContent = '印刷の準備ができませんでした';
-        $('pWait').style.display = 'none';
-        $('pText').textContent = '通信を確かめて、もう一度選び直してください。';
-        $('pNo').style.display = '';
-      });
-    }
-    // 押したその場で開く（間に待ち時間をはさむと、押したことにならない）
-    function doPrint() {
-      if (!pReady) return;
-      document.body.classList.remove('p-open');
-      toInner({ type: 'activity' });
-      try { window.print(); } catch (e) {}
-    }
-    function closeSheet() {
-      pJob++;
-      document.body.classList.remove('p-open');
-    }
-    function doneSheet() {
-      closeSheet();
-      toInner({ type: 'printed' });
-    }
-    window.addEventListener('afterprint', () => toInner({ type: 'printed' }));
-    $('pNo').addEventListener('click', doneSheet);
-    $('pGo').addEventListener('click', doPrint);
   </script>
 </body>
 </html>
