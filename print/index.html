@@ -17,7 +17,8 @@
     html, body { margin: 0; height: 100%; background: #fff; overflow: hidden; -webkit-tap-highlight-color: transparent; }
     body { font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif; color: #1c1c1e; -webkit-user-select: none; user-select: none; }
     button { font-family: inherit; }
-    #app { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: #fff; }
+    /* アプリ本体は、上の時計などの帯（セーフエリア）の下から出す（2026-12-15。本体の中からはこの帯の高さがわからず、上がぼやけて重なっていた） */
+    #app { position: fixed; left: 0; right: 0; bottom: 0; top: calc(env(safe-area-inset-top, 0px) + 8px); width: 100%; height: calc(100% - env(safe-area-inset-top, 0px) - 8px); border: 0; display: block; background: #fff; }
 
     /* 起動画面：白い画面の中央にアイコンが浮かび上がる（ほかの入口ページと同じ） */
     #splash { position: fixed; inset: 0; z-index: 40; background: #fff; display: flex; align-items: center; justify-content: center; transition: opacity 0.45s ease, visibility 0.45s; }

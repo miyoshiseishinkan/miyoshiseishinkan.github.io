@@ -60,6 +60,7 @@ fetch() {
 # 1つの PDF を刷って、プリンタから出終わるまで待つ（4分まで）
 print_one() {
   local file=$1 media=$2 sides=$3 name=$4 m s rid i
+  [[ -n "$PRINTER" ]] || { ERR="プリンタがまだつながっていません"; return 1; }
   [[ "$media" == B4 ]] && m=$MEDIA_B4 || m=$MEDIA_B5
   [[ "$sides" == short ]] && s=$SIDES_SHORT || s=$SIDES_LONG
   rid=$(lp -d "$PRINTER" -t "$name" -o media="$m" -o sides="$s" ${=COLOR_OPTS} ${=EXTRA_OPTS} "$file" 2>&1) || { ERR="プリンタに送れません：$rid"; return 1; }
@@ -97,11 +98,12 @@ do_job() {
 if [[ "$1" == test ]]; then
   [[ -n "$URL" && -n "$KEY" ]] || { print "設定がありません（install.sh をやり直してください）"; exit 1; }
   r=$(api op=ping) && [[ "$r" == ok ]] && print "印刷アプリにつながりました。" || { print "つながりません：$r"; exit 1; }
+  if [[ -z "$PRINTER" ]]; then print "プリンタはまだありません（あとで install.sh をやり直す）。"; exit 0; fi
   lpstat -p "$PRINTER" > /dev/null 2>&1 && print "プリンタ「$PRINTER」が見つかりました。" || { print "プリンタ「$PRINTER」が見つかりません"; exit 1; }
   exit 0
 fi
 
-log "はじめます（プリンタ：$PRINTER）"
+log "はじめます（プリンタ：${PRINTER:-なし}）"
 while true; do
   if ! in_hours; then sleep 60; continue; fi
   res=$(api op=next)

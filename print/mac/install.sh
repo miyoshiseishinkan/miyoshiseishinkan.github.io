@@ -18,17 +18,20 @@ curl -fsSL "$BASE/seishinkan-print.sh" -o "$DIR/seishinkan-print.sh"
 chmod 755 "$DIR/seishinkan-print.sh"
 
 # プリンタを選ぶ
-printers=("${(@f)$(lpstat -e 2>/dev/null)}")
+printers=("${(@f)$(lpstat -e 2>/dev/null || true)}")
 printers=(${printers:#})
+PRINTER=""
 if (( ${#printers} == 0 )); then
-  print "この Mac にプリンタがありません。先に「システム設定 → プリンタとスキャナ」でプリンタを追加してください。"
-  exit 1
+  # プリンタがまだないときも入れられる（2026-12-15）。印刷アプリの流れは試せる（刷るところで「プリンタがまだつながっていません」になる）
+  print "\nこの Mac にはまだプリンタがありません。プリンタなしで入れます。"
+  print "プリンタを追加したら、この1行をもう一度実行してください。"
+else
+  print "\nプリンタを番号で選んでください："
+  for i in {1..${#printers}}; do print "  $i）${printers[$i]}"; done
+  read "n?番号："
+  PRINTER=${printers[$n]}
+  [[ -n "$PRINTER" ]] || { print "番号がちがいます"; exit 1; }
 fi
-print "\nプリンタを番号で選んでください："
-for i in {1..${#printers}}; do print "  $i）${printers[$i]}"; done
-read "n?番号："
-PRINTER=${printers[$n]}
-[[ -n "$PRINTER" ]] || { print "番号がちがいます"; exit 1; }
 
 # 合言葉（GAS エディタで macKeyMake を実行して、ログに出たもの）
 print "\n合言葉を貼りつけて Enter を押してください（画面には出ません）："
@@ -76,4 +79,5 @@ PL
 launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
 launchctl bootstrap "gui/$(id -u)" "$PLIST"
 print "\n入れ終わりました。月〜金の15時〜23時に、印刷アプリから送られたものを自動で刷ります。"
+[[ -z "$PRINTER" ]] && print "（いまはプリンタなし。送られたものは「プリンタがまだつながっていません」で終わります）"
 print "記録：~/Library/Logs/SeishinkanPrint.log"
